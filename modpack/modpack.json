@@ -1,0 +1,71 @@
+{
+  "name": "우사기마을 스타듀밸리",
+  "pack_version": 1,
+  "prep_folder_default": "~/Desktop/스타듀밸리 모드",
+  "categories": ["기반 프로그램", "주민 초상화", "농장 및 건물 리텍", "동물 리텍", "농장 자동화", "지도 및 정보", "낚시 편의성"],
+  "marriable": ["Abigail", "Alex", "Elliott", "Emily", "Haley", "Harvey", "Leah", "Maru", "Penny", "Sam", "Sebastian", "Shane"],
+  "portrait_priority": ["BaZhua's Marriable Role Portrait"],
+  "excluded": [
+    {"name": "PyTK", "unique_ids": ["Platonymous.Toolkit"]},
+    {"name": "Json Assets", "unique_ids": ["spacechase0.JsonAssets"]},
+    {"name": "TMXLoader", "unique_ids": ["Platonymous.TMXLoader"]},
+    {"name": "Portraiture", "unique_ids": ["Platonymous.Portraiture"]},
+    {"name": "SpaceCore", "unique_ids": ["spacechase0.SpaceCore"]},
+    {"name": "Expanded Preconditions Utility", "unique_ids": ["Cherry.ExpandedPreconditionsUtility"]}
+  ],
+  "mods": [
+    {"id": "content-patcher", "name": "Content Patcher", "category": "기반 프로그램", "nexus_id": 1915,
+     "unique_id": "Pathoschild.ContentPatcher", "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/1915"},
+    {"id": "gmcm", "name": "Generic Mod Config Menu", "category": "기반 프로그램", "nexus_id": 5098,
+     "unique_id": "spacechase0.GenericModConfigMenu", "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/5098"},
+
+    {"id": "bazhua", "name": "BaZhua's Marriable Role Portrait", "category": "주민 초상화", "nexus_id": 20236,
+     "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/20236",
+     "file_hint": "BaZhua's Marriable Men Portraits - 1.6.13 version",
+     "check": "계획서의 '12명' 과 파일명의 'Men' 이 일치하는지 확인 필요 — 설치 전 검사가 실제 대상 NPC 를 읽어 알려줍니다."},
+    {"id": "ohodavi", "name": "OhoDavi - Stardew Valley Anime Mods", "category": "주민 초상화", "nexus_id": 1839,
+     "default": false, "page": "https://www.nexusmods.com/stardewvalley/mods/1839",
+     "file_hint": "Content Patcher 버전 (XNB 아님)"},
+    {"id": "hj-abigail", "name": "hjwhuhu - Abigail", "category": "주민 초상화", "nexus_id": 34596, "default": false,
+     "page": "https://www.nexusmods.com/stardewvalley/mods/34596"},
+    {"id": "hj-haley", "name": "hjwhuhu - Haley", "category": "주민 초상화", "nexus_id": 35066, "default": false,
+     "page": "https://www.nexusmods.com/stardewvalley/mods/35066"},
+    {"id": "hj-leah", "name": "hjwhuhu - Leah", "category": "주민 초상화", "nexus_id": 36284, "default": false,
+     "page": "https://www.nexusmods.com/stardewvalley/mods/36284"},
+    {"id": "hj-maru", "name": "hjwhuhu - Maru", "category": "주민 초상화", "nexus_id": 37206, "default": false,
+     "page": "https://www.nexusmods.com/stardewvalley/mods/37206"},
+
+    {"id": "lively-farmer-home", "name": "Lively Farmer Home", "category": "농장 및 건물 리텍", "nexus_id": 19959,
+     "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/19959",
+     "notes": "설치 후 Vanilla 색상 옵션 선택. houses.png 를 바꾸는 다른 농가 모드와 충돌 가능."},
+
+    {"id": "elle-coop", "name": "Elle's Cuter Coop Animals", "category": "동물 리텍", "nexus_id": 20043,
+     "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/20043"},
+    {"id": "elle-barn", "name": "Elle's Cuter Barn Animals", "category": "동물 리텍", "nexus_id": 20044,
+     "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/20044"},
+
+    {"id": "tractor", "name": "Tractor Mod", "category": "농장 자동화", "nexus_id": 1401,
+     "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/1401"},
+    {"id": "automate", "name": "Automate", "category": "농장 자동화", "nexus_id": 1063,
+     "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/1063"},
+    {"id": "horse-flute", "name": "Horse Flute Anywhere", "category": "농장 자동화", "nexus_id": 7500,
+     "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/7500"},
+
+    {"id": "npc-map", "name": "NPC Map Locations", "category": "지도 및 정보", "nexus_id": 239,
+     "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/239"},
+    {"id": "data-layers", "name": "Data Layers", "category": "지도 및 정보", "nexus_id": 1691,
+     "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/1691"},
+    {"id": "cjb-price", "name": "CJB Show Item Sell Price", "category": "지도 및 정보", "nexus_id": 5,
+     "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/5"},
+    {"id": "lookup", "name": "Lookup Anything", "category": "지도 및 정보", "nexus_id": 541,
+     "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/541"},
+    {"id": "ui-info-suite-2", "name": "UI Info Suite 2", "category": "지도 및 정보", "nexus_id": 7098,
+     "default": false, "page": "https://www.nexusmods.com/stardewvalley/mods/7098",
+     "check": "마지막 공식 업데이트 2024-11-12(v2.3.7, 게임 1.6.14 지원). 1.6.15 이상 작동은 미확인 — 게임 실행 후 SMAPI 로그 점검 통과 시에만 유지하세요. 지도/범위 표시 중복 기능은 shared_configs 로 끕니다."},
+
+    {"id": "skip-fishing", "name": "Skip Fishing Minigame", "category": "낚시 편의성", "nexus_id": 2697,
+     "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/2697"},
+    {"id": "fishing-info", "name": "Fishing Info Overlays", "category": "낚시 편의성", "nexus_id": 8970,
+     "default": true, "page": "https://www.nexusmods.com/stardewvalley/mods/8970"}
+  ]
+}
