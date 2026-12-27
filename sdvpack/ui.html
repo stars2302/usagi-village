@@ -32,7 +32,8 @@ const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&g
 async function api(path,body){const o=body===undefined?{headers:{"X-Token":TOKEN}}:{method:"POST",headers:{"X-Token":TOKEN,"Content-Type":"application/json"},body:JSON.stringify(body)};
  const r=await fetch(path,o);const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
 function header(){document.getElementById("steps").innerHTML=STEPS.map((s,i)=>`<span class="${i==step?'on':''}">${s}</span>`).join("")}
-async function load(){S=await api("/api/state");if(!sel.size)S.pack.mods.filter(m=>m.default).forEach(m=>sel.add(m.id));render()}
+let SYNC=null;
+async function load(){try{SYNC=await api("/api/sync",{})}catch(e){SYNC={status:"offline",message:e.message}}S=await api("/api/state");if(!sel.size)S.pack.mods.filter(m=>m.default).forEach(m=>sel.add(m.id));render()}
 function render(){header();const a=document.getElementById("app");({0:s0,1:s1,2:s2,3:s3,4:s4})[step](a)}
 function s0(a){a.innerHTML=`<div class="card"><h2>게임 폴더</h2>
 <label>스타듀밸리 폴더 (자동 탐지 실패 시 직접 입력 / Mac은 Contents/MacOS 상위여도 됩니다)</label>
@@ -46,8 +47,11 @@ function s0(a){a.innerHTML=`<div class="card"><h2>게임 폴더</h2>
 <div>SMAPI: ${S.smapi?'<span class=good>설치됨</span>':'<span class=err>미설치</span>'} ${S.env.smapi?`(v${esc(S.env.smapi)})`:''}</div>
 <div>게임 버전: ${S.env.game?esc(S.env.game):'<span class=warn>미확인 — SMAPI 로 게임을 한 번 실행하면 로그에서 읽어옵니다</span>'}</div>
 <div>잠금 파일(멀티 기준): ${S.lock?'<span class=good>있음</span>':'<span class=warn>없음</span>'}</div>
+<div>모드 목록 동기화: ${SYNC?`<span class="${SYNC.status=='ok'?'good':'warn'}">${esc(SYNC.message)}</span>${SYNC.lock_created?` <span class=mut>(잠금 파일 ${esc(SYNC.lock_created)})</span>`:''}`:''}</div>
+<label style="display:inline"><input type="checkbox" ${S.host_mode?'checked':''} onchange="setHost(this.checked)"> 호스트 모드 (동기화 끄고 내 modpack 폴더 사용 — 잠금 파일을 만드는 사람만 켜세요)</label>
 ${!S.smapi&&S.game_ok?'<div class="row"><button onclick="smapi()">SMAPI 설치 (공식 인스톨러)</button><span class=mut>준비 폴더에 SMAPI zip 이 있으면 그것을, 없으면 GitHub 공식 릴리스를 받습니다</span></div>':''}
 <div class="row"><button ${S.game_ok?'':'disabled'} onclick="step=1;render()">다음: 모드 선택</button></div></div>`}
+async function setHost(v){await api("/api/config",{host_mode:v});await load()}
 async function saveCfg(){S=await api("/api/config",{game_path:g.value.trim(),prep_path:p.value.trim()});render()}
 async function openF(w){try{await api("/api/open",{what:w})}catch(e){alert(e.message)}}
 async function smapi(){try{await api("/api/smapi",{});await load()}catch(e){alert("SMAPI 설치 실패: "+e.message)}}
@@ -89,7 +93,7 @@ function s4(a){const d=done;
  <p class=mut>모드를 켠 채 게임을 한 번 실행한 뒤 '로그 점검'을 누르면 SMAPI/Content Patcher 오류를 확인합니다.</p></div>
  <div class="card"><h2>백업 복원</h2>${S.backups.length?`<div class="row"><select id="bk">${S.backups.map(b=>`<option>${esc(b)}</option>`).join("")}</select><button class="sec" onclick="restore()">선택한 백업으로 복원</button></div><p class=mut>복원 시 현재 Mods 는 삭제하지 않고 data/replaced-by-restore 로 이동합니다.</p>`:'<p class=mut>백업이 없습니다</p>'}</div>`}
 async function verify(){const r=await api("/api/verify",{});out.innerHTML=r.error?`<p class=err>${esc(r.error)}</p>`:`<p>${r.ok?'<b class=good>기준과 완전히 일치합니다</b>':'<b class=err>기준과 다릅니다</b>'} (내 지문 ${esc(r.fingerprint)} / 기준 ${esc(r.expected)})</p><ul>${r.problems.map(p=>`<li>${esc(p.msg)}</li>`).join("")}</ul>${r.env_checked?'':'<p class=mut>SMAPI 버전은 게임을 한 번 실행해야 비교할 수 있어요.</p>'}`}
-async function lockIt(){if(!confirm("현재 Mods 폴더를 멀티 기준으로 기록합니다. modpack.lock.json 을 친구들에게도 전달해야 해요. 계속할까요?"))return;const r=await api("/api/lock",{});out.innerHTML=`<p class=good>잠금 파일 생성: 모드 ${r.count}개 · 지문 <span class=fp>${esc(r.fingerprint)}</span> (SMAPI ${esc(r.smapi||'미확인')}, 게임 ${esc(r.game||'미확인')})</p>`}
+async function lockIt(){if(!confirm("현재 Mods 폴더를 멀티 기준으로 기록합니다. modpack.lock.json 을 친구들에게도 전달해야 해요. 계속할까요?"))return;const r=await api("/api/lock",{});out.innerHTML=`<p class=good>잠금 파일 생성(modpack/modpack.lock.json): 모드 ${r.count}개 · 지문 <span class=fp>${esc(r.fingerprint)}</span> (SMAPI ${esc(r.smapi||'미확인')}, 게임 ${esc(r.game||'미확인')})<br><span class=mut>이 파일을 GitHub 저장소의 modpack 폴더에 올리면 친구들 앱이 다음 실행 때 자동으로 받아갑니다.</span></p>`}
 async function logs(){const r=await api("/api/logs");out.innerHTML=!r.found?'<p class=warn>SMAPI 로그가 아직 없어요. 게임을 SMAPI 로 한 번 실행한 뒤 다시 눌러주세요.</p>':`<p>오류 ${r.errors.length}건 · 경고 ${r.warnings.length}건 · 건너뛴 모드 ${r.skipped.length}건</p><pre>${esc([...r.skipped,...r.content_patcher,...r.errors].join("\n")||"문제 없음")}</pre>`}
 async function restore(){if(!confirm("현재 Mods 를 백업 폴더로 옮기고 선택한 백업을 복원합니다. 계속?"))return;const r=await api("/api/restore",{name:bk.value});alert("복원 완료. 이전 Mods 는 다음에 보관: "+r.kept)}
 setInterval(()=>api("/api/ping").catch(()=>{}),10000);api("/api/ping").catch(()=>{});

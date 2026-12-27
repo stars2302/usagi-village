@@ -73,15 +73,92 @@ def save_config(cfg):
     save_json(data_dir() / "config.json", cfg)
 
 
+def remote_dir():
+    return data_dir() / "remote"
+
+
+def host_mode():
+    return bool(load_config().get("host_mode"))
+
+
+def _pick(name):
+    """친구 모드: 동기화로 받은 파일 우선. 호스트 모드: 로컬 modpack/ 만 사용."""
+    local = modpack_dir() / name
+    remote = remote_dir() / name
+    if not host_mode() and remote.exists():
+        return remote
+    return local
+
+
 def load_pack():
-    pack = load_json(modpack_dir() / "modpack.json")
+    path = _pick("modpack.json")
+    pack = load_json(path)
     if pack is None:
-        raise FileNotFoundError(f"modpack.json 을 찾을 수 없습니다: {modpack_dir()}")
+        raise FileNotFoundError(f"modpack.json 을 찾을 수 없습니다: {path}")
     return pack
 
 
 def load_lock():
-    return load_json(modpack_dir() / "modpack.lock.json")
+    return load_json(_pick("modpack.lock.json"))
+
+
+def shared_config_path(uid):
+    p = _pick(f"shared_configs/{uid}.json")
+    return p
+
+
+def _fetch(url):
+    req = urllib.request.Request(url, headers={"User-Agent": UA, "Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return r.read()
+
+
+def sync_remote():
+    """GitHub 등에 올려둔 모드 목록/잠금 파일을 받아 data/remote 에 저장.
+    실패하면 이전에 받아둔 파일(또는 번들된 파일)을 그대로 쓴다."""
+    if host_mode():
+        return {"status": "host", "message": "호스트 모드: 동기화하지 않고 내 modpack 폴더를 사용합니다"}
+    cfg = load_json(modpack_dir() / "sync.json", {}) or {}
+    base = (cfg.get("base_url") or "").rstrip("/")
+    if not base:
+        return {"status": "off", "message": "동기화 주소가 없어 번들된 목록을 사용합니다"}
+    try:
+        pack_raw = _fetch(base + "/modpack.json")
+        pack = json.loads(pack_raw.decode("utf-8-sig"))
+        if not isinstance(pack.get("mods"), list):
+            raise ValueError("modpack.json 형식이 올바르지 않습니다")
+        files = {"modpack.json": pack_raw}
+        try:
+            lock_raw = _fetch(base + "/modpack.lock.json")
+            json.loads(lock_raw.decode("utf-8-sig"))
+            files["modpack.lock.json"] = lock_raw
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+        for name in pack.get("shared_configs", []):
+            if not re.fullmatch(r"[\w.\- ]+\.json", name):
+                continue
+            raw = _fetch(f"{base}/shared_configs/{urllib.request.quote(name)}")
+            json.loads(raw.decode("utf-8-sig"))
+            files[f"shared_configs/{name}"] = raw
+    except Exception as e:  # 오프라인/404 등
+        have = (remote_dir() / "modpack.json").exists()
+        return {"status": "offline",
+                "message": f"동기화 실패({type(e).__name__}) — " + ("이전에 받은 목록을 사용합니다" if have else "번들된 목록을 사용합니다")}
+    d = remote_dir()
+    tmp = d.parent / "remote.tmp"
+    if tmp.exists():
+        shutil.rmtree(tmp)
+    for name, raw in files.items():
+        t = tmp / name
+        t.parent.mkdir(parents=True, exist_ok=True)
+        t.write_bytes(raw)
+    if d.exists():
+        shutil.rmtree(d)  # 앱이 직접 받은 캐시이므로 교체해도 안전 (사용자 파일 아님)
+    tmp.rename(d)
+    lock = json.loads(files["modpack.lock.json"]) if "modpack.lock.json" in files else None
+    return {"status": "ok", "message": "최신 모드 목록을 받았습니다", "lock_created": (lock or {}).get("created"),
+            "mods": len(pack["mods"]), "lock_mods": len((lock or {}).get("mods", []))}
 
 
 # ============================================================ 버전
@@ -716,7 +793,7 @@ def install(game, plan, apply_shared_configs=True, quarantine_extras=False, prog
                     raise RuntimeError(f"{dest} 가 이미 있어 덮어쓰지 않습니다")
                 shutil.copytree(stage, dest)
                 created.append(dest)
-                shared = modpack_dir() / "shared_configs" / f"{uid}.json"
+                shared = shared_config_path(uid)
                 if apply_shared_configs and shared.exists():
                     shutil.copyfile(shared, dest / "config.json")
                     log.append(f"공유 설정 적용: {uid}")

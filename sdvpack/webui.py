@@ -39,7 +39,7 @@ def api_state(_):
     pack = core.load_pack()
     ok = bool(game) and core.is_game_dir(game)
     env = core.read_env_versions()
-    return {"game": game, "game_ok": ok, "prep": prep, "prep_ok": Path(prep).is_dir(),
+    return {"host_mode": core.host_mode(), "game": game, "game_ok": ok, "prep": prep, "prep_ok": Path(prep).is_dir(),
             "smapi": ok and core.smapi_installed(game), "env": env, "pack": pack,
             "lock": bool(core.load_lock()), "backups": core.list_backups(), "system": core.SYSTEM}
 
@@ -51,8 +51,14 @@ def api_config(b):
         cfg["game_path"] = str(g)
     if b.get("prep_path") is not None:
         cfg["prep_path"] = b["prep_path"]
+    if b.get("host_mode") is not None:
+        cfg["host_mode"] = bool(b["host_mode"])
     core.save_config(cfg)
     return api_state(b)
+
+
+def api_sync(_):
+    return core.sync_remote()
 
 
 def api_precheck(b):
@@ -123,7 +129,7 @@ def api_open(b):
     return {"ok": True}
 
 
-ROUTES = {("GET", "/api/ping"): api_ping, ("GET", "/api/state"): api_state, ("POST", "/api/config"): api_config,
+ROUTES = {("POST", "/api/sync"): api_sync, ("GET", "/api/ping"): api_ping, ("GET", "/api/state"): api_state, ("POST", "/api/config"): api_config,
           ("POST", "/api/precheck"): api_precheck, ("POST", "/api/install"): api_install,
           ("GET", "/api/progress"): api_progress, ("POST", "/api/verify"): api_verify,
           ("POST", "/api/lock"): api_lock, ("POST", "/api/restore"): api_restore,
