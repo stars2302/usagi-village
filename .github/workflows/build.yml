@@ -1,0 +1,46 @@
+name: build
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python tests/test_core.py
+  windows:
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyinstaller
+      - run: pyinstaller --onefile --noconsole --name UsagiVillage --add-data "sdvpack/ui.html;sdvpack" app.py
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/pkg | Out-Null
+          Copy-Item dist/UsagiVillage.exe dist/pkg/
+          Copy-Item -Recurse modpack dist/pkg/modpack
+          Copy-Item README.md dist/pkg/
+      - uses: actions/upload-artifact@v4
+        with: { name: UsagiVillage-windows, path: dist/pkg }
+  macos:
+    needs: test
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyinstaller
+      - run: pyinstaller --windowed --name UsagiVillage --add-data "sdvpack/ui.html:sdvpack" app.py
+      - run: |
+          mkdir -p dist/pkg
+          cp -R dist/UsagiVillage.app dist/pkg/
+          cp -R modpack dist/pkg/modpack
+          cp README.md dist/pkg/
+      - uses: actions/upload-artifact@v4
+        with: { name: UsagiVillage-macos-arm64, path: dist/pkg }
