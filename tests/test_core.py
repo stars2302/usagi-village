@@ -198,5 +198,55 @@ class Tests(Base):
         self.assertTrue(c("2.0.0-beta", "2.0.0") < 0)
 
 
+class SyncTests(Base):
+    def serve(self, files):
+        import functools
+        import threading
+        from http.server import HTTPServer, SimpleHTTPRequestHandler
+        root = self.tmp / "srv"
+        for name, content in files.items():
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text(json.dumps(content), encoding="utf-8")
+        h = functools.partial(SimpleHTTPRequestHandler, directory=str(root))
+        h.log_message = lambda *a: None
+        srv = HTTPServer(("127.0.0.1", 0), h)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.shutdown)
+        base = f"http://127.0.0.1:{srv.server_address[1]}"
+        (self.tmp / "home" / "modpack" / "sync.json").write_text(json.dumps({"base_url": base}))
+        return base
+
+    def test_sync_overrides_bundled_and_host_mode_ignores(self):
+        remote = {"name": "REMOTE", "mods": [{"id": "x", "name": "X", "category": "c", "nexus_id": 1}], "shared_configs": ["a.b.json"]}
+        self.serve({"modpack.json": remote, "modpack.lock.json": {"created": "t", "mods": [], "fingerprint": "F"},
+                    "shared_configs/a.b.json": {"k": 1}})
+        r = self.core.sync_remote()
+        self.assertEqual(r["status"], "ok", r)
+        self.assertEqual(self.core.load_pack()["name"], "REMOTE")
+        self.assertEqual(self.core.load_lock()["fingerprint"], "F")
+        self.assertEqual(json.loads(self.core.shared_config_path("a.b").read_text()), {"k": 1})
+        cfg = self.core.load_config()
+        cfg["host_mode"] = True
+        self.core.save_config(cfg)
+        self.assertEqual(self.core.sync_remote()["status"], "host")
+        self.assertNotEqual(self.core.load_pack()["name"], "REMOTE")  # 호스트는 로컬 파일 사용
+
+    def test_sync_offline_keeps_cache_and_bad_json_rejected(self):
+        self.serve({"modpack.json": {"name": "R1", "mods": []}})
+        self.assertEqual(self.core.sync_remote()["status"], "ok")
+        (self.tmp / "home" / "modpack" / "sync.json").write_text(json.dumps({"base_url": "http://127.0.0.1:1"}))
+        r = self.core.sync_remote()
+        self.assertEqual(r["status"], "offline")
+        self.assertEqual(self.core.load_pack()["name"], "R1")     # 이전 캐시 유지
+        self.serve({"modpack.json": {"name": "bad"}})              # mods 없음 → 거부
+        self.assertEqual(self.core.sync_remote()["status"], "offline")
+        self.assertEqual(self.core.load_pack()["name"], "R1")
+
+    def test_no_sync_json_uses_bundled(self):
+        (self.tmp / "home" / "modpack" / "sync.json").unlink()
+        self.assertEqual(self.core.sync_remote()["status"], "off")
+        self.assertTrue(self.core.load_pack()["mods"])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
