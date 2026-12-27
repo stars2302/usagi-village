@@ -3,22 +3,33 @@
 모드 파일은 **포함하지 않는** 설치 도구입니다. 모드 ZIP 은 각자 Nexus 공식 페이지에서 받아 준비 폴더에 넣고,
 이 도구가 **버전·선행 모드·초상화 중복을 검사한 뒤** 설치하고, 멀티 플레이어끼리 **같은 환경인지 지문으로 확인**합니다.
 
-## 쓰는 법 (친구들에게 전달할 내용)
+## 원리 (자동 동기화)
 
-1. `modpack/` 폴더(= `modpack.json`, `modpack.lock.json`, `shared_configs/`)와 실행 파일을 같은 폴더에 둡니다.
-2. 앱의 모드 목록에서 **공식 페이지** 링크로 ZIP 을 받아 준비 폴더(기본 `바탕화면/스타듀밸리 모드`)에 넣습니다.
-   - **잠금 파일에 적힌 정확한 버전**을 받아야 합니다. 버전이 다르면 설치 전 검사에서 막힙니다.
-3. 실행 → ① 게임 경로 → ② 모드 선택 → ③ 설치 전 검사 → ④ 설치 → ⑤ 완료.
+```
+호스트 PC                       GitHub 저장소(modpack/)                 친구 PC
+ 모드 설치 → "잠금 파일 만들기"  →  modpack.json + modpack.lock.json  →  앱 시작 시 자동으로 받아옴
+ (실제 설치한 버전·해시 기록)       (목록/버전/해시만, 모드 파일 없음)      → 같은 버전 ZIP 만 설치 허용
+```
+
+- GitHub Actions 는 **앱(exe/app)을 만드는 용도**일 뿐, 모드 버전을 조사하지 않습니다. 모드 버전은 호스트가 실제로 설치한 것으로 정해집니다.
+- 친구 앱은 실행할 때마다 `modpack.json` 과 `modpack.lock.json` 을 저장소에서 받아 `data/remote/` 에 저장합니다. 오프라인이면 마지막으로 받은 것(없으면 번들된 것)을 씁니다.
+- 주소는 `modpack/sync.json` 의 `base_url` 입니다.
+
+## 쓰는 법 (친구)
+
+1. 실행 파일만 받아서 실행합니다 (`modpack/` 폴더가 옆에 있어도, 없어도 됩니다).
+2. 앱의 모드 목록에서 **공식 페이지** 링크로 ZIP 을 받아 준비 폴더(기본 `바탕화면/스타듀밸리 모드`)에 넣습니다. **잠금 파일에 적힌 정확한 버전**이어야 합니다.
+3. ① 게임 경로 → ② 모드 선택 → ③ 설치 전 검사 → ④ 설치 → ⑤ 완료.
 4. 완료 화면의 **지문**이 호스트와 같으면 멀티 준비 끝. (`일치 확인` 버튼으로도 확인)
-5. 게임은 반드시 **SMAPI 로 실행**하세요 (Windows: `StardewModdingAPI.exe`).
-6. 처음 한 번 게임을 켰다 끈 뒤 `SMAPI 로그 점검`을 눌러 오류를 확인하세요.
+5. 게임은 반드시 **SMAPI 로 실행**하세요 (Windows: `StardewModdingAPI.exe`). 처음 한 번 켰다 끈 뒤 `SMAPI 로그 점검`으로 오류를 확인하세요.
 
-## 호스트(기준 PC)가 할 일
+## 호스트가 할 일
 
-1. 내 PC에서 모드를 설치하고 게임이 정상 동작하는지 확인합니다.
-2. 완료 화면에서 **이 PC를 기준으로 잠금 파일 만들기** → `modpack/modpack.lock.json` 생성.
-3. 이 `modpack/` 폴더를 친구들에게 전달합니다 (모드 파일이 아니라 목록·버전·해시만 들어 있어 재배포 문제가 없어요).
-4. 모드 설정을 맞추고 싶으면 `modpack/shared_configs/<UniqueID>.json` 으로 넣어두면 설치 시 `config.json` 으로 적용됩니다.
+1. 첫 화면에서 **호스트 모드**를 켭니다 (동기화를 끄고 내 `modpack/` 폴더를 사용).
+2. 모드를 설치하고 게임이 정상 동작하는지 확인합니다.
+3. 완료 화면에서 **이 PC를 기준으로 잠금 파일 만들기** → `modpack/modpack.lock.json` 이 생깁니다.
+4. 이 파일(과 바꾼 `modpack.json`)을 GitHub 저장소의 `modpack/` 폴더에 올립니다. 끝 — 친구들은 다음 실행 때 자동으로 반영됩니다.
+5. 설정까지 맞추고 싶으면 `modpack/shared_configs/<UniqueID>.json` 을 만들고 `modpack.json` 의 `"shared_configs": ["<UniqueID>.json"]` 에 적어 올립니다.
 
 ## 무엇을 검사하나
 
@@ -55,7 +66,7 @@ ZIP 매칭은 Nexus 파일명(`이름-모드ID-버전-타임스탬프.zip`)의 �
 
 ## 빌드
 
-- **GitHub Actions**: 저장소에 올리고 Actions → build → Run workflow. Windows `.exe` 와 macOS `.app` 이 아티팩트로 나옵니다.
+- **GitHub Actions**: 저장소에서 Actions → build → Run workflow. Windows `.exe` 와 macOS `.app` 이 아티팩트로 나옵니다.
 - 직접 빌드: Windows 는 `build_windows.bat`, Mac 은 `./build_mac.sh` (각 OS 에서 실행해야 합니다).
 - 빌드 없이: Python 3.9+ 만 있으면 `run.bat` / `run.command` 로 바로 실행됩니다.
 
