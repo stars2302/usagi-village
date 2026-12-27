@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>우사기마을 스타듀밸리</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f6f4ee;--card:#fff;--ink:#2b2a26;--mut:#7a766b;--line:#e3dfd2;--ok:#2f7d4f;--warn:#a8741a;--bad:#b3392f;--acc:#3d6b3a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+header{padding:18px 28px;border-bottom:1px solid var(--line);background:var(--card);display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+h1{font-size:18px;margin:0}.steps{display:flex;gap:6px;flex-wrap:wrap}.steps span{padding:3px 10px;border-radius:99px;background:#ece8da;color:var(--mut);font-size:13px}
+.steps .on{background:var(--acc);color:#fff}main{max-width:960px;margin:22px auto;padding:0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 10px}label{display:block;font-size:13px;color:var(--mut);margin:10px 0 3px}
+input[type=text]{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;font:inherit}
+button{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid var(--acc);background:var(--acc);color:#fff;cursor:pointer}
+button.sec{background:#fff;color:var(--acc)}button:disabled{opacity:.4;cursor:not-allowed}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.tag{align-self:start;display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;border:1px solid var(--line);white-space:nowrap}
+.t-ok,.t-installed{color:var(--ok);border-color:var(--ok)}.t-update,.t-check,.t-version_mismatch{color:var(--warn);border-color:var(--warn)}
+.t-need_zip,.t-missing_dep,.t-conflict,.t-incompat{color:var(--bad);border-color:var(--bad)}
+.mod{display:grid;grid-template-columns:24px 1fr auto;gap:8px;padding:8px 0;border-top:1px solid var(--line)}.mod:first-of-type{border-top:0}
+.mut{color:var(--mut);font-size:13px}.err{color:var(--bad)}.warn{color:var(--warn)}.good{color:var(--ok)}
+ul{margin:6px 0;padding-left:20px}pre{background:#f1eee3;padding:10px;border-radius:6px;overflow:auto;max-height:260px;font-size:12px}
+.bar{height:10px;background:#ece8da;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc);width:0;transition:width .3s}
+.fp{font:600 20px ui-monospace,Consolas,monospace;letter-spacing:2px}
+</style></head><body>
+<header><h1>🐰 우사기마을 스타듀밸리 <span style="font-weight:400;color:var(--mut);font-size:13px">모드팩 설치 관리자</span></h1><div class="steps" id="steps"></div></header>
+<main id="app"></main>
+<script>
+const TOKEN="__TOKEN__";
+const LABEL={ok:"설치 가능",installed:"설치됨",update:"업데이트 필요",missing_dep:"필수 선행 모드 누락",check:"호환성 확인 필요",conflict:"충돌 가능성",need_zip:"ZIP 필요",incompat:"설치 불가(버전)",version_mismatch:"잠금 버전 불일치"};
+const STEPS=["① 게임 경로","② 모드 선택","③ 설치 전 검사","④ 설치","⑤ 완료"];
+let S={},step=0,sel=new Set(),pre=null,allow=false,sharedCfg=true,quarantine=false,done=null;
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+async function api(path,body){const o=body===undefined?{headers:{"X-Token":TOKEN}}:{method:"POST",headers:{"X-Token":TOKEN,"Content-Type":"application/json"},body:JSON.stringify(body)};
+ const r=await fetch(path,o);const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);return j}
+function header(){document.getElementById("steps").innerHTML=STEPS.map((s,i)=>`<span class="${i==step?'on':''}">${s}</span>`).join("")}
+async function load(){S=await api("/api/state");if(!sel.size)S.pack.mods.filter(m=>m.default).forEach(m=>sel.add(m.id));render()}
+function render(){header();const a=document.getElementById("app");({0:s0,1:s1,2:s2,3:s3,4:s4})[step](a)}
+function s0(a){a.innerHTML=`<div class="card"><h2>게임 폴더</h2>
+<label>스타듀밸리 폴더 (자동 탐지 실패 시 직접 입력 / Mac은 Contents/MacOS 상위여도 됩니다)</label>
+<input type="text" id="g" value="${esc(S.game)}">
+<label>모드 ZIP 준비 폴더 (Nexus 에서 받은 ZIP 을 여기에 넣으세요)</label>
+<input type="text" id="p" value="${esc(S.prep)}">
+<div class="row"><button class="sec" onclick="saveCfg()">경로 저장/확인</button><button class="sec" onclick="openF('prep')">준비 폴더 열기</button></div></div>
+<div class="card"><h2>상태</h2>
+<div>게임 폴더: ${S.game_ok?'<span class=good>확인됨</span>':'<span class=err>찾지 못함</span>'}</div>
+<div>준비 폴더: ${S.prep_ok?'<span class=good>있음</span>':'<span class=warn>없음 (만들어 ZIP 을 넣어주세요)</span>'}</div>
+<div>SMAPI: ${S.smapi?'<span class=good>설치됨</span>':'<span class=err>미설치</span>'} ${S.env.smapi?`(v${esc(S.env.smapi)})`:''}</div>
+<div>게임 버전: ${S.env.game?esc(S.env.game):'<span class=warn>미확인 — SMAPI 로 게임을 한 번 실행하면 로그에서 읽어옵니다</span>'}</div>
+<div>잠금 파일(멀티 기준): ${S.lock?'<span class=good>있음</span>':'<span class=warn>없음</span>'}</div>
+${!S.smapi&&S.game_ok?'<div class="row"><button onclick="smapi()">SMAPI 설치 (공식 인스톨러)</button><span class=mut>준비 폴더에 SMAPI zip 이 있으면 그것을, 없으면 GitHub 공식 릴리스를 받습니다</span></div>':''}
+<div class="row"><button ${S.game_ok?'':'disabled'} onclick="step=1;render()">다음: 모드 선택</button></div></div>`}
+async function saveCfg(){S=await api("/api/config",{game_path:g.value.trim(),prep_path:p.value.trim()});render()}
+async function openF(w){try{await api("/api/open",{what:w})}catch(e){alert(e.message)}}
+async function smapi(){try{await api("/api/smapi",{});await load()}catch(e){alert("SMAPI 설치 실패: "+e.message)}}
+function s1(a){const cats=S.pack.categories;let h='';
+ for(const c of cats){const ms=S.pack.mods.filter(m=>m.category==c);if(!ms.length)continue;
+  h+=`<div class="card"><h2>${esc(c)}</h2>`+ms.map(m=>`<div class="mod"><input type="checkbox" ${sel.has(m.id)?'checked':''} onchange="tog('${m.id}',this.checked)">
+  <div><b>${esc(m.name)}</b> <a class="mut" href="${esc(m.page||'#')}" target="_blank" rel="noopener">공식 페이지</a>
+  <div class="mut">${esc(m.notes||'')} ${m.file_hint?'· 받을 파일: '+esc(m.file_hint):''}</div></div></div>`).join("")+`</div>`}
+ a.innerHTML=h+`<div class="row"><button class="sec" onclick="step=0;render()">이전</button><button onclick="check()">설치 전 검사</button></div>
+ <p class=mut>모드는 modpack/modpack.json 에서 추가/수정합니다. 상태 표시는 다음 단계 검사 결과에 나옵니다.</p>`}
+function tog(id,on){on?sel.add(id):sel.delete(id)}
+async function check(){pre=await api("/api/precheck",{selected:[...sel],allow_conflicts:allow});step=2;render()}
+function s2(a){const p=pre;let h=`<div class="card"><h2>설치 전 검사</h2>
+ <div>${p.errors.length?'<b class=err>설치할 수 없는 문제 '+p.errors.length+'건</b>':'<b class=good>검사 통과</b>'}</div>
+ ${p.errors.length?'<ul class=err>'+p.errors.map(e=>`<li>${esc(e)}</li>`).join("")+'</ul>':''}
+ ${p.warnings.length?'<ul class=warn>'+p.warnings.map(e=>`<li>${esc(e)}</li>`).join("")+'</ul>':''}</div>`;
+ if(p.portrait_overlaps.length)h+=`<div class="card"><h2>초상화 중복 (같은 주민을 두 모드가 덮어씀)</h2><ul>`+p.portrait_overlaps.map(o=>`<li><b>${esc(o.npc)}</b>: ${o.mods.map(esc).join(" vs ")} ${o.suggestion?'<span class=mut>— '+esc(o.suggestion)+'</span>':''}</li>`).join("")+`</ul>
+ <label style="display:inline"><input type="checkbox" ${allow?'checked':''} onchange="allow=this.checked;check()"> 충돌을 알고 있고 그대로 설치 (적용 순서는 보장되지 않음)</label></div>`;
+ h+=`<div class="card"><h2>설치 예정 목록</h2>`+p.items.map(i=>`<div class="mod"><span></span><div><b>${esc(i.name)}</b> ${i.version?`<span class=mut>v${esc(i.version)}</span>`:''}
+ <div class="mut">${i.messages.map(esc).join("<br>")}</div></div><span class="tag t-${i.status}">${LABEL[i.status]||i.status}</span></div>`).join("")+`</div>
+ <div class="card"><label style="display:inline"><input type="checkbox" ${sharedCfg?'checked':''} onchange="sharedCfg=this.checked"> 공유 설정(shared_configs) 적용 — 멀티 플레이어끼리 설정까지 동일하게</label><br>
+ <label style="display:inline"><input type="checkbox" ${quarantine?'checked':''} onchange="quarantine=this.checked"> 잠금 파일에 없는 모드는 격리 폴더로 이동 (삭제 아님)</label></div>
+ <div class="row"><button class="sec" onclick="step=1;render()">이전</button><button class="sec" onclick="check()">다시 검사</button><button ${p.ok?'':'disabled'} onclick="startInstall()">설치 시작 (먼저 Mods 백업)</button></div>`;a.innerHTML=h}
+async function startInstall(){const r=await api("/api/install",{selected:[...sel],allow_conflicts:allow,apply_shared_configs:sharedCfg,quarantine_extras:quarantine});
+ if(r.error){alert(r.error+"\n"+(r.errors||[]).join("\n"));return}step=3;render();poll()}
+function s3(a){a.innerHTML=`<div class="card"><h2>설치 중…</h2><div class="bar"><i id="bar"></i></div><p id="msg" class="mut"></p></div>`}
+async function poll(){const p=await api("/api/progress");const b=document.getElementById("bar");
+ if(b){b.style.width=(p.total?100*p.done/p.total:0)+"%";msg.textContent=p.msg}
+ if(p.finished){done=p;step=4;S=await api("/api/state");render()}else setTimeout(poll,500)}
+function s4(a){const d=done;
+ if(d.error){a.innerHTML=`<div class="card"><h2 class=err>설치 실패 — 자동으로 되돌렸습니다</h2><p>${esc(d.error)}</p><pre>${esc((d.result&&d.result.log||[]).join("\n"))}</pre>
+ <div class="row"><button onclick="openF('logs')">로그 폴더 열기</button><button class="sec" onclick="step=2;render()">검사 화면으로</button></div></div>`;return}
+ const r=d.result;a.innerHTML=`<div class="card"><h2 class=good>설치 완료</h2>
+ <p>멀티 환경 지문: <span class="fp">${esc(r.fingerprint)}</span><br><span class=mut>같이 하는 사람들과 이 값이 같은지 비교하세요. 각자 '일치 확인'을 눌러도 됩니다.</span></p>
+ <h2>설치한 모드</h2><ul>${r.installed.map(i=>`<li>${esc(i.name)} <span class=mut>v${esc(i.version)} · ${esc(i.unique_id)}</span></li>`).join("")||'<li>변경 없음</li>'}</ul>
+ <div class="row"><button onclick="openF('mods')">Mods 폴더 열기</button><button class="sec" onclick="verify()">일치 확인(잠금 파일)</button><button class="sec" onclick="lockIt()">이 PC를 기준으로 잠금 파일 만들기</button><button class="sec" onclick="logs()">SMAPI 로그 점검</button></div>
+ <div id="out"></div></div>
+ <div class="card"><h2>SMAPI 로 실행하는 방법</h2>${S.system=="Windows"?'<p>게임 폴더의 <b>StardewModdingAPI.exe</b> 를 실행하세요. Steam 으로 직접 실행하려면 SMAPI 설치 안내의 시작 옵션을 따르세요. <a href="https://smapi.io/player-guide" target=_blank rel=noopener>가이드</a></p>':'<p>Steam 라이브러리 → 스타듀밸리 → 속성 → 시작 옵션에 SMAPI 인스톨러가 알려준 값을 넣으세요. <a href="https://smapi.io/player-guide" target=_blank rel=noopener>가이드</a></p>'}
+ <p class=mut>모드를 켠 채 게임을 한 번 실행한 뒤 '로그 점검'을 누르면 SMAPI/Content Patcher 오류를 확인합니다.</p></div>
+ <div class="card"><h2>백업 복원</h2>${S.backups.length?`<div class="row"><select id="bk">${S.backups.map(b=>`<option>${esc(b)}</option>`).join("")}</select><button class="sec" onclick="restore()">선택한 백업으로 복원</button></div><p class=mut>복원 시 현재 Mods 는 삭제하지 않고 data/replaced-by-restore 로 이동합니다.</p>`:'<p class=mut>백업이 없습니다</p>'}</div>`}
+async function verify(){const r=await api("/api/verify",{});out.innerHTML=r.error?`<p class=err>${esc(r.error)}</p>`:`<p>${r.ok?'<b class=good>기준과 완전히 일치합니다</b>':'<b class=err>기준과 다릅니다</b>'} (내 지문 ${esc(r.fingerprint)} / 기준 ${esc(r.expected)})</p><ul>${r.problems.map(p=>`<li>${esc(p.msg)}</li>`).join("")}</ul>${r.env_checked?'':'<p class=mut>SMAPI 버전은 게임을 한 번 실행해야 비교할 수 있어요.</p>'}`}
+async function lockIt(){if(!confirm("현재 Mods 폴더를 멀티 기준으로 기록합니다. modpack.lock.json 을 친구들에게도 전달해야 해요. 계속할까요?"))return;const r=await api("/api/lock",{});out.innerHTML=`<p class=good>잠금 파일 생성: 모드 ${r.count}개 · 지문 <span class=fp>${esc(r.fingerprint)}</span> (SMAPI ${esc(r.smapi||'미확인')}, 게임 ${esc(r.game||'미확인')})</p>`}
+async function logs(){const r=await api("/api/logs");out.innerHTML=!r.found?'<p class=warn>SMAPI 로그가 아직 없어요. 게임을 SMAPI 로 한 번 실행한 뒤 다시 눌러주세요.</p>':`<p>오류 ${r.errors.length}건 · 경고 ${r.warnings.length}건 · 건너뛴 모드 ${r.skipped.length}건</p><pre>${esc([...r.skipped,...r.content_patcher,...r.errors].join("\n")||"문제 없음")}</pre>`}
+async function restore(){if(!confirm("현재 Mods 를 백업 폴더로 옮기고 선택한 백업을 복원합니다. 계속?"))return;const r=await api("/api/restore",{name:bk.value});alert("복원 완료. 이전 Mods 는 다음에 보관: "+r.kept)}
+setInterval(()=>api("/api/ping").catch(()=>{}),10000);api("/api/ping").catch(()=>{});
+load().catch(e=>document.getElementById("app").innerHTML="<div class=card>오류: "+esc(e.message)+"</div>");
+</script></body></html>
